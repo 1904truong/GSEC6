@@ -154,6 +154,8 @@ Quy tắc chung ở mọi bài: không có nút Show answer; đáp án đầy đ
 | G12 | 1 | Console: mở một trang, một lớp, một bài, bấm F5 rồi bấm Quay lại của trình duyệt | Đúng chỗ đang xem; đang soạn dở thì hỏi trước khi rời |
 | G13 | 1 | Console: tắt mạng rồi tải lại trang; bật mạng, bấm Thử lại | Hiện "Chưa kết nối được máy chủ", không ra màn đăng nhập |
 | G14 | 2 | Console trên máy tính: dùng phím Tab, Enter, Esc để tạo một tài khoản và mở nút ⋯ | Luôn thấy đang ở nút nào; Esc đóng hộp, riêng hộp mật khẩu tạm thì không |
+| G15 | 1 | Kho Task: lần lượt bấm Cần xử lý, Chưa xuất bản, Đang ẩn; gỡ một bài rồi xuất bản lại bằng nút ⋯ | Số đếm khớp danh sách; gỡ thì hỏi trước; câu báo ở góc nêu đúng mã |
+| G16 | 1 | Soạn một bài dài trên máy tính và iPad: bấm từng mục ở mục lục, sửa một ô ở cuối trang rồi bấm Lưu nháp | Tới đúng phần; nút Lưu và Xuất bản luôn thấy; xem trước đứng yên khi cuộn biểu mẫu; iPad dọc xem trước nằm dưới |
 
 ## H. Admin: Task Form, Cấu hình, Giám sát
 

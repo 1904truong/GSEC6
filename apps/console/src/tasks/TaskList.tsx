@@ -1,222 +1,207 @@
-// Kho Task (Spec 13.1c, 13.3): mọi bài theo Task ID, chia theo Unit và Lesson; lọc, xuất bản, mở trình soạn.
-import { FORM_DEFS } from '@gsec/content';
+// Danh sách Kho Task (Spec 13.0 mục 11, 13.1c, 13.3): mọi bài theo Task ID, chia theo Unit và Lesson; lọc, xuất bản, mở trình soạn.
 import type { Library, TaskRow } from '@gsec/content/private';
-import { Button } from '@gsec/ui';
-import { Fragment, useState } from 'react';
+import { Button, IconButton, Icons } from '@gsec/ui';
+import { useState } from 'react';
 import type { Api } from '../app/apiClient';
-import { Message, type Msg } from '../app/Message';
-import { errorText } from '../app/ui';
-import { Names, type Place } from './Names';
+import { Confirm } from '../app/Dialog';
+import { MoreMenu, type MenuItem } from '../app/MoreMenu';
+import { PageHead } from '../app/PageHead';
+import { NEW_TASK } from '../app/route';
+import { Seg } from '../app/Seg';
+import { useToast } from '../app/Toast';
+import { UI, errorText } from '../app/ui';
+import type { Loaded } from '../app/useLoad';
+import { Waiting } from '../app/Waiting';
+import { STATES, STATE_IDS, byLesson, filterRows, formName, issueTexts, lessonTitle, placeOf, placeOptions, taskState, unitTitle, type Filter, type Place } from './labels';
+import { Names } from './Names';
 
-export interface Filter {
-  grade: string;
-  unit: string;
-  text: string;
-  archived: boolean;
-}
-export const NO_FILTER: Filter = { grade: '', unit: '', text: '', archived: false };
-
-export const placeOf = (code: string): Place => ({ grade: Number(code[0]), unit: Number(code.slice(1, 3)), lesson: Number(code[3]) });
-const formName = new Map<string, string>(FORM_DEFS.map((d) => [d.id, d.name]));
-const samePlace = (a: Place, b: Place) => a.grade === b.grade && a.unit === b.unit && a.lesson === b.lesson;
-
-export function filterRows(rows: readonly TaskRow[], f: Filter): TaskRow[] {
-  const q = f.text.trim().toLowerCase();
-  return rows.filter((r) => {
-    const p = placeOf(r.code);
-    return (f.archived || !r.archived) && (!f.grade || p.grade === Number(f.grade)) && (!f.unit || p.unit === Number(f.unit)) && (!q || `${r.code} ${r.title}`.toLowerCase().includes(q));
-  });
-}
-
-function statusText(t: TaskRow): string {
-  if (t.archived) return 'Đang ẩn';
-  if (t.status !== 'published') return 'Nháp';
-  return t.draft ? 'Đã xuất bản · có bản nháp' : 'Đã xuất bản';
-}
-
-function Row({ t, onAct, onOpen }: { t: TaskRow; onAct: (t: TaskRow) => void; onOpen: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const texts = [...new Set(t.issues.map((i) => i.message))];
+/** Dòng nhắc chung cho mọi bài còn dữ liệu giả định, thay cho chữ "giả định" ở từng dòng. */
+function Guesses({ rows }: { rows: readonly TaskRow[] }) {
+  const some = rows.filter((t) => t.provisional);
+  if (some.length === 0) return null;
+  const all = some.length === rows.length;
+  const text = `${all ? `Cả ${some.length}` : some.length} bài còn dữ liệu giả định: dùng được ở bản chạy thử, chưa xuất bản được lên bản chạy thật.`;
+  if (all) return <p className="notebar">{text}</p>;
   return (
-    <tr className={t.archived ? 'dim' : undefined}>
-      <td>
-        <code>{t.code}</code>
-      </td>
-      <td>
-        {t.title}
-        {t.optional && <span className="small muted"> · không bắt buộc</span>}
-      </td>
-      <td>{formName.get(t.formId) ?? t.formId}</td>
-      <td>
-        v{t.version}
-        {t.provisional ? ' · giả định' : ''}
-      </td>
-      <td>
-        {statusText(t)}
-        {t.needsReview && <span className="tagline tagline--warn">Cần rà lại</span>}
-      </td>
-      <td>
-        {texts.length === 0 ? (
-          'Đạt'
-        ) : (
-          <>
-            <button type="button" className="linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {texts.length} lỗi
-            </button>
-            {open && (
-              <ul className="issues">
-                {texts.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </td>
-      <td className="actions">
-        <Button surface="desktop" tier="sm" aria-label={`Soạn ${t.code}`} onClick={() => onOpen(t.id)}>
-          Soạn
-        </Button>
-        <Button surface="desktop" tier="sm" variant={t.status === 'published' ? 'danger' : 'normal'} onClick={() => onAct(t)}>
-          {t.archived ? 'Khôi phục' : t.status === 'published' ? 'Gỡ xuất bản' : 'Xuất bản'}
-        </Button>
-      </td>
-    </tr>
+    <details className="notebar">
+      <summary>{text}</summary>
+      {some.map((t) => t.code).join(', ')}
+    </details>
   );
 }
 
-export interface TaskListProps {
-  api: Api;
-  lib: Library | null;
-  error: string | null;
-  filter: Filter;
-  onFilter: (f: Filter) => void;
-  onReload: () => void;
-  onOpen: (id: string) => void;
-  onNew: () => void;
+function State({ t }: { t: TaskRow }) {
+  const [open, setOpen] = useState(false);
+  const s = taskState(t);
+  const texts = issueTexts(t.issues);
+  return (
+    <>
+      <span className={`st st--${s.kind}`}>{s.text}</span>
+      <small className="tasks__version num"> v{t.version}</small>
+      {t.needsReview && <span className="tag tag--warn">Cần rà lại</span>}
+      {texts.length > 0 && (
+        <button type="button" className="linkbtn tasks__more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {texts.length} chỗ phải sửa
+        </button>
+      )}
+      {open && texts.length > 0 && (
+        <ul className="issues">
+          {texts.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
-export function TaskList({ api, lib, error, filter, onFilter, onReload, onOpen, onNew }: TaskListProps) {
-  const [msg, setMsg] = useState<Msg | null>(null);
+interface Props {
+  api: Api;
+  load: Loaded<Library>;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
+  /** Mở một bài, hoặc trang tạo bài mới. */
+  onTask: (task: string) => void;
+}
+
+export function TaskList({ api, load, filter, onFilter, onTask }: Props) {
+  const say = useToast();
   const [naming, setNaming] = useState<Place | null>(null);
-  const act = async (t: TaskRow) => {
-    if (t.status === 'published' && !window.confirm(`Gỡ xuất bản ${t.code}? Học sinh sẽ không mở được mã này.`)) return;
+  const [leaving, setLeaving] = useState<TaskRow | null>(null);
+  const lib = load.data;
+  const all = lib?.tasks ?? [];
+  const kept = all.filter((t) => !t.archived);
+  const rows = filterRows(all, filter);
+
+  const act = async (t: TaskRow, work: () => Promise<unknown>, done: string) => {
     try {
-      if (t.archived) await api.setArchived(t.id, false);
-      else if (t.status === 'published') await api.unpublish(t.id);
-      else await api.publish(t.id);
-      setMsg({ kind: 'ok', text: `${t.code}: đã ${t.archived ? 'khôi phục về nháp' : t.status === 'published' ? 'gỡ xuất bản' : 'xuất bản'}.` });
-      onReload();
+      await work();
+      say({ kind: 'ok', text: `${t.code}: ${done}.` });
+      load.reload();
     } catch (x) {
-      setMsg({ kind: 'err', text: `${t.code}: ${errorText(x)}` });
+      say({ kind: 'err', text: `${t.code}: ${errorText(x)}` });
     }
   };
-  const all = lib?.tasks ?? [];
-  const kept = all.filter((r) => !r.archived);
-  const rows = filterRows(all, filter);
-  const places = all.map((r) => placeOf(r.code));
-  const uniq = (xs: number[]) => [...new Set(xs)].sort((a, b) => a - b);
-  const units = uniq(places.filter((p) => !filter.grade || p.grade === Number(filter.grade)).map((p) => p.unit));
-  const heading = (p: Place) => {
-    const unit = lib?.units.find((u) => u.grade === p.grade && u.unit === p.unit)?.name;
-    const lesson = lib?.lessons.find((l) => samePlace(l, p))?.title;
-    return `Khối ${p.grade} · Unit ${p.unit}${unit ? `: ${unit}` : ''} · Lesson ${p.lesson}${lesson ? `: ${lesson}` : ''}`;
+  const more = (t: TaskRow): MenuItem[] => {
+    if (t.archived) return [{ label: 'Khôi phục về nháp', icon: <Icons.Eye size={16} aria-hidden="true" />, onPick: () => void act(t, () => api.setArchived(t.id, false), 'đã khôi phục về nháp') }];
+    const live = t.status === 'published';
+    return [
+      ...(!live || t.draft ? [{ label: live ? 'Xuất bản bản nháp mới' : 'Xuất bản', icon: <Icons.Check size={16} aria-hidden="true" />, onPick: () => void act(t, () => api.publish(t.id), 'đã xuất bản') }] : []),
+      ...(live ? [{ label: 'Gỡ xuất bản', icon: <Icons.EyeOff size={16} aria-hidden="true" />, bad: true, onPick: () => setLeaving(t) }] : []),
+    ];
   };
+
   return (
-    <section>
-      <div className="head">
-        <h2>
-          Kho Task ({kept.length} bài, {kept.filter((r) => r.status === 'published').length} đã xuất bản)
-        </h2>
-        <Button surface="desktop" tier="main" variant="pri" disabled={!lib} onClick={onNew}>
-          + Task
+    <>
+      <PageHead title={UI.nav.tasks} note={lib ? `${kept.length} bài · ${kept.filter((t) => t.status === 'published').length} đã xuất bản` : undefined}>
+        <Button surface="desktop" tier="main" variant="pri" aria-label="+ Task" disabled={!lib} onClick={() => onTask(NEW_TASK)}>
+          <Icons.Plus size={16} aria-hidden="true" />
+          Task
         </Button>
-      </div>
-      <p className="muted small">Thứ tự theo Task ID. Bài còn lỗi kiểm không xuất bản được.</p>
-      <div className="row-form">
-        <label className="field">
-          <span>Khối</span>
-          <select value={filter.grade} onChange={(e) => onFilter({ ...filter, grade: e.target.value, unit: '' })}>
-            <option value="">Mọi khối</option>
-            {uniq(places.map((p) => p.grade)).map((g) => (
-              <option key={g} value={g}>
-                Khối {g}
-              </option>
-            ))}
+      </PageHead>
+      <div className="body">
+        <div className="tools">
+          <label className="search">
+            <Icons.Search size={15} aria-hidden="true" />
+            <input className="in" type="search" aria-label="Tìm bài" placeholder="Tìm mã hoặc tên bài" value={filter.text} maxLength={80} autoComplete="off" onChange={(e) => onFilter({ ...filter, text: e.target.value })} />
+          </label>
+          <select className="in" aria-label="Khối và Unit" value={filter.at} onChange={(e) => onFilter({ ...filter, at: e.target.value })}>
+            <option value="">Mọi Khối, mọi Unit</option>
+            {lib &&
+              placeOptions(lib).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.text}
+                </option>
+              ))}
           </select>
-        </label>
-        <label className="field">
-          <span>Unit</span>
-          <select value={filter.unit} onChange={(e) => onFilter({ ...filter, unit: e.target.value })}>
-            <option value="">Mọi Unit</option>
-            {units.map((u) => (
-              <option key={u} value={u}>
-                Unit {u}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Tìm mã hoặc tên</span>
-          <input type="search" value={filter.text} onChange={(e) => onFilter({ ...filter, text: e.target.value })} />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={filter.archived} onChange={(e) => onFilter({ ...filter, archived: e.target.checked })} />
-          Hiện bài đang ẩn
-        </label>
+          <Seg label="Lọc theo trạng thái" value={filter.state} onChange={(state) => onFilter({ ...filter, state })} items={STATE_IDS.map((id) => ({ id, text: STATES[id], count: lib ? filterRows(all, { ...filter, state: id }).length : undefined }))} />
+        </div>
+        <Waiting load={load} />
+        <Guesses rows={kept} />
+        {lib && rows.length === 0 && <p className="empty">Không có bài nào khớp bộ lọc.</p>}
+        {lib && rows.length > 0 && (
+          <div className="wide">
+            <table className="grid tasks">
+              <thead>
+                <tr>
+                  <th>Task ID</th>
+                  <th>Tên bài</th>
+                  <th className="roomy">Task Form</th>
+                  <th>Trạng thái</th>
+                  <th />
+                </tr>
+              </thead>
+              {byLesson(rows).map((g, i, groups) => {
+                const p = placeOf(g.key);
+                const rename = `Sửa tên Unit ${p.unit}, Lesson ${p.lesson} của Khối ${p.grade}`;
+                return (
+                  <tbody key={g.key}>
+                    {groups[i - 1]?.key.slice(0, 3) !== g.key.slice(0, 3) && (
+                      <tr className="gr gr--unit">
+                        <th colSpan={5}>{unitTitle(lib, p)}</th>
+                      </tr>
+                    )}
+                    <tr className="gr">
+                      <th colSpan={5}>
+                        {lessonTitle(lib, p)}
+                        <small className="num">{g.rows.length} bài</small>
+                        <IconButton surface="desktop" tier="sm" variant="ghost" label={rename} onClick={() => setNaming(p)}>
+                          <Icons.Pencil size={14} />
+                        </IconButton>
+                      </th>
+                    </tr>
+                    {g.rows.map((t) => (
+                      <tr key={t.id} className={t.archived ? 'dim' : undefined}>
+                        <td>
+                          <code>{t.code}</code>
+                        </td>
+                        <td>
+                          <button type="button" className="name" onClick={() => onTask(t.id)}>
+                            {t.title}
+                          </button>
+                          {t.optional && <span className="small muted"> · không bắt buộc</span>}
+                        </td>
+                        <td className="muted roomy">{formName(t.formId)}</td>
+                        <td>
+                          <State t={t} />
+                        </td>
+                        <td className="actions">
+                          <Button surface="desktop" tier="sm" aria-label={`Soạn ${t.code}`} onClick={() => onTask(t.id)}>
+                            Soạn
+                          </Button>
+                          <MoreMenu name={t.code} items={more(t)} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        )}
       </div>
-      <Message msg={error ? { kind: 'err', text: error } : msg} />
       {lib && naming && (
         <Names
-          key={`${naming.grade}-${naming.unit}-${naming.lesson}`}
           api={api}
           lib={lib}
           at={naming}
           onClose={() => setNaming(null)}
           onDone={(text) => {
             setNaming(null);
-            setMsg({ kind: 'ok', text });
-            onReload();
+            say({ kind: 'ok', text });
+            load.reload();
           }}
         />
       )}
-      {lib && rows.length === 0 && <p className="muted">Không có bài nào khớp bộ lọc.</p>}
-      {rows.length > 0 && (
-        <table className="grid">
-          <thead>
-            <tr>
-              <th>Task ID</th>
-              <th>Tên bài</th>
-              <th>Task Form</th>
-              <th>Phiên bản</th>
-              <th>Trạng thái</th>
-              <th>Kiểm tra</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((t, i) => {
-              const p = placeOf(t.code);
-              const before = rows[i - 1];
-              return (
-                <Fragment key={t.id}>
-                  {(!before || !samePlace(placeOf(before.code), p)) && (
-                    <tr className="grid__group">
-                      <th colSpan={6}>{heading(p)}</th>
-                      <th className="actions">
-                        <Button surface="desktop" tier="sm" aria-label={`Sửa tên Unit ${p.unit}, Lesson ${p.lesson} của Khối ${p.grade}`} onClick={() => setNaming(p)}>
-                          Sửa tên
-                        </Button>
-                      </th>
-                    </tr>
-                  )}
-                  <Row t={t} onAct={(x) => void act(x)} onOpen={onOpen} />
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+      {leaving && (
+        <Confirm title="Gỡ xuất bản" ok="Gỡ xuất bản" bad onOk={() => act(leaving, () => api.unpublish(leaving.id), 'đã gỡ xuất bản')} onClose={() => setLeaving(null)}>
+          Gỡ xuất bản{' '}
+          <b>
+            {leaving.code} · {leaving.title}
+          </b>
+          ? Học sinh không mở được mã này cho tới khi xuất bản lại. Kết quả đã làm vẫn giữ.
+        </Confirm>
       )}
-    </section>
+    </>
   );
 }

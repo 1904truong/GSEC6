@@ -7,6 +7,7 @@ import '@gsec/ui/fonts.css';
 import './app/app.css';
 import './app/frame.css';
 import './classes/classes.css';
+import './tasks/tasks.css';
 import './tasks/editor/editor.css';
 import { ErrorBoundary } from '@gsec/ui';
 import { StrictMode } from 'react';

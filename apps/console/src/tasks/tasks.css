@@ -1,0 +1,12 @@
+/* Danh sách Kho Task (Spec 13.0 mục 11). Màu chỉ dùng biến token. */
+.notebar { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: var(--g-page-bg); color: var(--g-hint-text); font-size: 13px; }
+.notebar summary { cursor: pointer; }
+.st--warn::before { background: var(--g-warn-text); }
+.st--bad::before { background: var(--g-err-text); }
+.tag--warn { background: var(--g-warn-bg); color: var(--g-warn-text); }
+.tasks .tag { margin-left: 8px; }
+.tasks__version { color: var(--g-text-muted); white-space: nowrap; }
+.tasks__more { margin-left: 10px; font-size: 13px; }
+.tasks .gr .g-btn { margin-left: 4px; vertical-align: middle; color: var(--g-text-muted); }
+.grid tr.gr--unit th { padding: 22px 0 4px; border-bottom: 0; font-size: 16px; color: var(--g-ink); }
+.grid tr.gr--unit + tr.gr th { padding-top: 6px; }

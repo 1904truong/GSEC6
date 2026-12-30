@@ -108,11 +108,7 @@ export function Workspace({ api, me, onSignOut }: { api: Api; me: Me; onSignOut:
       case 'accounts':
         return <Accounts api={api} meId={me.id} guard={guard} />;
       case 'tasks':
-        return (
-          <Plain>
-            <Tasks api={api} guard={guard} task={at.task} onTask={(task) => nav.jump({ page: 'tasks', task })} />
-          </Plain>
-        );
+        return <Tasks api={api} guard={guard} task={at.task} onTask={(task) => nav.jump({ page: 'tasks', task })} />;
       case 'forms':
         return (
           <Plain>

@@ -6,12 +6,16 @@ import { checkTask, newTask, type TaskDoc, type TaskRow } from '@gsec/content/pr
 import { Button } from '@gsec/ui';
 import { useMemo, useState } from 'react';
 import { ApiError, type Api } from '../../app/apiClient';
-import { Message, type Msg } from '../../app/Message';
+import { Confirm } from '../../app/Dialog';
+import type { Msg } from '../../app/Message';
+import { useToast } from '../../app/Toast';
 import { errorText } from '../../app/ui';
 import { useUnsaved, type LeaveGuard } from '../../app/useUnsaved';
-import { NumberBox, SelectBox } from './fields/basic';
+import { Box } from './Box';
 import { EditorForm, IssueList } from './EditorForm';
-import { Preview } from './Preview';
+import { NumberBox, SelectBox } from './fields/basic';
+import { Frame } from './Frame';
+import { SECTION, sectionsOf } from './sections';
 
 const DEFAULT_FORM: FormId = 'choose.matrix';
 const forms = FORM_DEFS.map((d) => [d.id, d.name] as const);
@@ -29,17 +33,19 @@ export interface NewTaskProps {
   guard: LeaveGuard;
   /** Khối, Unit đang lọc ở Kho Task. */
   start: { grade: number; unit: number };
-  onBack: () => void;
-  onCreated: (id: string, msg: Msg) => void;
+  onCreated: (id: string) => void;
 }
 
-export function NewTask({ api, rows, guard, start, onBack, onCreated }: NewTaskProps) {
+export function NewTask({ api, rows, guard, start, onCreated }: NewTaskProps) {
+  const say = useToast();
   const [at, setAt] = useState<TaskAddress>(() => ({ ...start, lesson: 1, taskNo: freeTaskNo(rows, { ...start, lesson: 1 }) }));
   const [doc, setDoc] = useState<TaskDoc>(() => newTask(DEFAULT_FORM, formatCode(at)));
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Msg | null>(null);
-  const canLeave = useUnsaved(touched, guard);
+  const [fail, setFail] = useState<string | null>(null);
+  /** Task Form vừa chọn khi đã nhập nội dung: chờ người soạn đồng ý mới đổi. */
+  const [wanted, setWanted] = useState<FormId | null>(null);
+  useUnsaved(touched, guard);
   const codes = useMemo(() => new Set(rows.map((r) => r.code)), [rows]);
   // Đích `dev`: ở đây chỉ cần biết lưu được chưa và còn chỗ nào chưa nhập; API kiểm lại theo môi trường khi xuất bản.
   const check = useMemo(() => checkTask(doc, { codes, target: 'dev' }), [doc, codes]);
@@ -55,18 +61,23 @@ export function NewTask({ api, rows, guard, start, onBack, onCreated }: NewTaskP
     if (isValidAddress(next)) setDoc((d) => ({ ...d, code: formatCode(next) }));
   };
   const setForm = (form: FormId) => {
-    if (form === doc.form || (touched && !window.confirm('Đổi Task Form sẽ xóa phần nội dung đã nhập. Tên bài và lời dẫn vẫn giữ. Đổi?'))) return;
     const { title, intro, introVi, tag, optional, provisional } = doc;
     setDoc({ ...newTask(form, doc.code), title, intro, introVi, tag, ...(optional ? { optional } : {}), provisional });
   };
+  const pickForm = (form: FormId) => {
+    if (form === doc.form) return;
+    if (touched) setWanted(form);
+    else setForm(form);
+  };
   const save = async (publish: boolean) => {
     setBusy(true);
+    setFail(null);
     let id: string;
     try {
       id = (await api.createTask(doc)).id;
     } catch (e) {
       const dup = e instanceof ApiError && e.code === 'conflict';
-      setMsg({ kind: 'err', text: dup ? `Đã có bài mang mã ${doc.code}. Chọn số Task khác.` : errorText(e) });
+      setFail(dup ? `Đã có bài mang mã ${doc.code}. Chọn số Task khác.` : errorText(e));
       setBusy(false);
       return;
     }
@@ -79,52 +90,62 @@ export function NewTask({ api, rows, guard, start, onBack, onCreated }: NewTaskP
         done = { kind: 'err', text: `Đã tạo ${doc.code} ở trạng thái nháp. ${errorText(e)}` };
       }
     }
-    onCreated(id, done);
+    say(done);
+    onCreated(id);
   };
   const blocked = busy || !valid || clash || !check.valid;
   return (
-    <section>
-      <div className="head">
-        <Button surface="desktop" tier="sm" onClick={() => canLeave() && onBack()}>
-          ← Kho Task
-        </Button>
-        <h2>Tạo Task mới</h2>
-        <Button surface="desktop" tier="main" disabled={blocked} onClick={() => void save(false)}>
-          Lưu nháp
-        </Button>
-        <Button surface="desktop" tier="main" variant="pri" disabled={blocked || !check.publishable} onClick={() => void save(true)}>
-          Lưu và xuất bản
-        </Button>
-      </div>
-      <Message msg={msg} />
-      <div className="row-form">
-        <SelectBox label="Khối" value={String(at.grade)} options={[6, 7, 8, 9].map((g) => [String(g), `Khối ${g}`] as const)} onChange={(v) => place({ grade: Number(v) })} />
-        <NumberBox label="Unit" value={at.unit} min={1} max={99} onChange={(v) => place({ unit: v ?? 1 })} />
-        <NumberBox label="Lesson" value={at.lesson} min={1} max={9} onChange={(v) => place({ lesson: v ?? 1 })} />
-        <NumberBox label="Task" value={at.taskNo} min={1} max={9} onChange={(v) => place({ taskNo: v ?? 1 })} />
-        <SelectBox label="Task Form" value={doc.form} options={forms} onChange={(v) => v && setForm(v as FormId)} />
-      </div>
-      <p className={valid && !clash ? 'muted small' : 'error small'} role="status">
-        {!valid ? 'Ngoài giới hạn: Unit 1–99, Lesson 1–9, Task 1–9.' : clash ? `Đã có bài mang mã ${doc.code}.` : `Task ID: ${doc.code}. Audio và xuất bản cả cặp làm sau khi lưu nháp.`}
-      </p>
+    <Frame
+      title="Tạo Task mới"
+      note={valid ? `Task ID ${doc.code}, chưa lưu` : 'Chưa có Task ID'}
+      actions={
+        <>
+          <Button surface="desktop" tier="main" disabled={blocked} onClick={() => void save(false)}>
+            Lưu nháp
+          </Button>
+          <Button surface="desktop" tier="main" variant="pri" disabled={blocked || !check.publishable} onClick={() => void save(true)}>
+            Lưu và xuất bản
+          </Button>
+        </>
+      }
+      fail={fail}
+      sections={sectionsOf(doc, check.issues, true)}
+      api={api}
+      doc={doc}
+      ready={check.valid}
+    >
       <IssueList issues={check.issues} />
-      <div className="editor">
-        <EditorForm
-          key={doc.form}
-          api={api}
-          doc={doc}
-          onDoc={(d) => {
-            setTouched(true);
-            setDoc(d);
-          }}
-          issues={check.issues}
-          detail={null}
-          rows={rows}
-          base={base}
-          links={null}
-        />
-        <Preview api={api} doc={doc} ready={check.valid} />
-      </div>
-    </section>
+      <Box id="place" title={SECTION.place}>
+        <div className="row-form place">
+          <SelectBox label="Khối" value={String(at.grade)} options={[6, 7, 8, 9].map((g) => [String(g), `Khối ${g}`] as const)} onChange={(v) => place({ grade: Number(v) })} />
+          <NumberBox label="Unit" value={at.unit} min={1} max={99} onChange={(v) => place({ unit: v ?? 1 })} />
+          <NumberBox label="Lesson" value={at.lesson} min={1} max={9} onChange={(v) => place({ lesson: v ?? 1 })} />
+          <NumberBox label="Task" value={at.taskNo} min={1} max={9} onChange={(v) => place({ taskNo: v ?? 1 })} />
+          <SelectBox label="Task Form" value={doc.form} options={forms} onChange={(v) => v && pickForm(v as FormId)} />
+        </div>
+        <p className={valid && !clash ? 'muted small' : 'error small'} role="status">
+          {!valid ? 'Ngoài giới hạn: Unit 1–99, Lesson 1–9, Task 1–9.' : clash ? `Đã có bài mang mã ${doc.code}.` : `Task ID: ${doc.code}. Audio và xuất bản cả cặp làm sau khi lưu nháp.`}
+        </p>
+      </Box>
+      <EditorForm
+        key={doc.form}
+        api={api}
+        doc={doc}
+        onDoc={(d) => {
+          setTouched(true);
+          setDoc(d);
+        }}
+        issues={check.issues}
+        detail={null}
+        rows={rows}
+        base={base}
+        links={null}
+      />
+      {wanted && (
+        <Confirm title="Đổi Task Form" ok="Đổi Task Form" bad onOk={async () => setForm(wanted)} onClose={() => setWanted(null)}>
+          Đổi sang <b>{formDef(wanted).name}</b>? Phần nội dung đã nhập bị xóa. Tên bài và lời dẫn vẫn giữ.
+        </Confirm>
+      )}
+    </Frame>
   );
 }

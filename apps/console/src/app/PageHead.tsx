@@ -21,14 +21,16 @@ export function MenuButton() {
 
 interface Props {
   title: string;
-  note?: string;
+  note?: ReactNode;
   back?: { to: Route; label: string };
   /** Ô tên ngắn của lớp hoặc hình tròn của học sinh; có nó thì dòng phụ nằm dưới tên. */
   mark?: ReactNode;
+  /** Dòng phụ dài thì nằm dưới tên. */
+  stacked?: boolean;
   children?: ReactNode;
 }
 
-export function PageHead({ title, note, back, mark, children }: Props) {
+export function PageHead({ title, note, back, mark, stacked = Boolean(mark), children }: Props) {
   return (
     <header className="phead">
       <MenuButton />
@@ -38,7 +40,7 @@ export function PageHead({ title, note, back, mark, children }: Props) {
         </Link>
       )}
       {mark}
-      <div className={mark ? 'phead__title phead__title--two' : 'phead__title'}>
+      <div className={stacked ? 'phead__title phead__title--two' : 'phead__title'}>
         <h1>{title}</h1>
         {note && <p>{note}</p>}
       </div>

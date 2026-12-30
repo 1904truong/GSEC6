@@ -3,6 +3,7 @@ import { TEXT_GROUPS, FORM_TEXTS, formDef, formTextKeys, type FormTextKey, type 
 import { setPath, type TaskDoc } from '@gsec/content/private';
 import { Button } from '@gsec/ui';
 import { useState, type ReactNode } from 'react';
+import { Box } from './Box';
 import { TextBox } from './fields/basic';
 import { issuesAt, type Env, type Obj } from './fields/env';
 import { PARAM_NAMES, ParamInput } from './fields/params';
@@ -43,8 +44,7 @@ export function Overrides({ doc, base, env, onDoc }: { doc: TaskDoc; base: { tex
     </div>
   );
   return (
-    <details className="group">
-      <summary>Chữ và tham số riêng của bài{count ? ` (${count} mục ghi đè)` : ''}</summary>
+    <Box id="own" title={`Chữ và tham số riêng của bài${count ? ` (${count} mục ghi đè)` : ''}`} fold>
       <h4>Tham số</h4>
       {(Object.keys(def.params) as ParamName[]).map((name) => {
         const on = name in params;
@@ -81,6 +81,6 @@ export function Overrides({ doc, base, env, onDoc }: { doc: TaskDoc; base: { tex
           </details>
         ) : null;
       })}
-    </details>
+    </Box>
   );
 }

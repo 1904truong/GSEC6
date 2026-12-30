@@ -1,8 +1,10 @@
 // Dữ liệu liên kết giữa hai mã (Spec 13.1a): khai liên kết, xem trạng thái đầu kia, xuất bản cả cặp, "Đã rà lại".
 import { setPath, type Partner, type TaskDetail, type TaskDoc, type TaskRow } from '@gsec/content/private';
 import { Button } from '@gsec/ui';
+import { Box } from './Box';
 import { SelectBox } from './fields/basic';
 import { issuesAt, type Env } from './fields/env';
+import { SECTION } from './sections';
 
 export interface LinkActions {
   onPair: (p: Partner) => void;
@@ -39,8 +41,7 @@ export function Links({ doc, detail, rows, env, onDoc, actions }: { doc: TaskDoc
   const options = rows.filter((r) => r.code !== doc.code && !r.archived).map((r) => [r.code, `${r.code} · ${r.title}`] as const);
   const issues = issuesAt(env, 'link');
   return (
-    <fieldset className="group">
-      <legend>Dữ liệu liên kết</legend>
+    <Box id="link" title={SECTION.link}>
       <SelectBox label="Lưu bài làm cho mã" value={doc.link?.saveFor ?? ''} none="Không" options={options} onChange={(v) => onDoc(setPath(doc, 'link.saveFor', v))} />
       {(doc.form === 'open.talk' || doc.link?.from) && <SelectBox label="Lấy bài làm từ mã" value={doc.link?.from ?? ''} none="Chưa chọn" options={options} onChange={(v) => onDoc(setPath(doc, 'link.from', v))} />}
       {issues.map((i, k) => (
@@ -57,6 +58,6 @@ export function Links({ doc, detail, rows, env, onDoc, actions }: { doc: TaskDoc
         </div>
       )}
       {detail && actions && detail.partners.map((p) => <Pair key={`${p.role}-${p.id}`} detail={detail} partner={p} actions={actions} />)}
-    </fieldset>
+    </Box>
   );
 }

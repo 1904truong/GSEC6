@@ -543,6 +543,8 @@ Quyết định kèm theo:
 - **Đầu trang** dính trên cùng: tên trang, một dòng phụ, nút chính của trang ở góc phải.
 - **Hộp nổi** rộng 460px, bo 22px: tên hộp và nút × ở trên, Hủy và nút chính ở dưới cùng bên phải. Lỗi hiện ngay trong hộp. Esc đóng hộp; riêng hộp mật khẩu tạm chỉ đóng bằng nút.
 - **Thẻ lớp** (bản 0.5.44): rộng từ 300px, bo 18px, viền mờ, để chuột vào thì viền xanh tím nhạt và nổi nhẹ. Trên cùng là ô tên ngắn 44px nền #E6EDF8 cạnh tên lớp; giữa là mức xong trung bình; dưới đường kẻ là số học sinh và ô mã lớp.
+- **Trạng thái bài ở Kho Task** (bản 0.5.45): chấm 7px kèm chữ. Xanh lá: đã xuất bản; vòng rỗng: nháp; cam: cần rà lại; đỏ: còn chỗ phải sửa; xám: đang ẩn. Số phiên bản chữ nhạt ngay sau.
+- **Trang soạn** (bản 0.5.45): ba cột mục lục 172px, biểu mẫu, xem trước 375px, cách nhau 28px. Phần nội dung hẹp hơn 1140px thì bỏ mục lục, hẹp hơn 831px thì xem trước xuống dưới. Mỗi phần là một khung viền mờ bo 18px; phần ít dùng (Chữ riêng, Dữ liệu giả định, Quản lý bài) thu gọn sẵn, bấm ở mục lục thì tự mở. Mục trong mục lục cao 36px, phần còn lỗi có số nền cam.
 - **Dòng của bảng:** một nút chính, các việc khác trong nút ⋯; việc khó hoàn tác chữ đỏ và có hộp hỏi lại.
 - **Câu báo kết quả** nổi ở góc phải dưới, tự tắt sau 4 giây, câu báo lỗi sau 10 giây; bấm × để tắt sớm.
 - **Trạng thái** là một chấm màu kèm chữ, không dùng màu một mình.

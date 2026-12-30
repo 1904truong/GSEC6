@@ -1,7 +1,42 @@
-/* Trình soạn bài: biểu mẫu bên trái, xem trước khổ điện thoại bên phải. Màu chỉ dùng biến token. */
+/* Trang soạn bài (Spec 13.0 mục 13): đầu trang dính, rồi mục lục, biểu mẫu và xem trước khổ điện thoại. Màu chỉ dùng biến token. */
+.edit-page { container-type: inline-size; }
+.stuck { --bar: 74px; position: sticky; top: 0; z-index: 5; background: var(--g-surface); }
+.stuck .phead { position: static; min-height: var(--bar); }
+.stuck .st { white-space: normal; }
+.stuck .st::before { align-self: flex-start; margin-top: 6px; }
+.failbar { display: flex; align-items: center; gap: 12px; margin: 0 28px 12px; padding: 10px 14px; border-radius: 12px; background: var(--g-err-bg); color: var(--g-err-text); font-size: 13px; }
+.failbar p { flex: 1; margin: 0; overflow-wrap: anywhere; }
+.failbar .linkbtn { flex: none; font-weight: 500; }
+.edit { display: grid; grid-template-columns: 172px minmax(0, 1fr) 375px; gap: 28px; align-items: start; padding: 4px 28px 0; }
+.edit__form { min-width: 0; }
+.edit__form > .notice, .edit__form > .todo { margin: 0 0 14px; }
+.todo summary { cursor: pointer; font-weight: 500; }
+.todo .issues { margin-top: 8px; }
+.toc { position: sticky; top: 78px; display: grid; gap: 2px; }
+.toc__item { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: var(--g-hint-text); font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
+.toc__item > span { flex: 1; }
+.toc__item small { flex: none; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--g-warn-bg); color: var(--g-warn-text); font-size: 12px; font-weight: 500; line-height: 20px; text-align: center; }
+.toc__item[aria-current] { background: var(--g-page-bg); color: var(--g-brand); font-weight: 500; }
+@media (hover: hover) { .toc__item:hover { background: var(--g-page-bg); } }
+.box { margin: 0 0 14px; padding: 18px 20px 20px; border: 1px solid var(--g-hairline); border-radius: 18px; }
+.box > h2, .box > summary { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--g-text); }
+.box > h2 { margin-bottom: 12px; }
+.box > summary { cursor: pointer; }
+.box > summary:focus-visible { border-radius: 6px; }
+details.box { padding-block: 14px; }
+details.box[open] { padding-bottom: 20px; }
+details.box[open] > summary { margin-bottom: 12px; }
+.box > .fieldrow:first-of-type { margin-top: 0; }
+.box > :last-child { margin-bottom: 0; }
+.place .field select { min-width: 120px; }
+.place .field input[type='number'] { width: 84px; }
+.edit .preview { top: 78px; }
+.edit .preview__phone { max-height: calc(100dvh - 220px); }
+
+/* Task Form còn dùng khung cũ tới đợt 3: biểu mẫu bên trái, xem trước bên phải. */
 .editor { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; margin-top: 12px; }
 .editor__form h3 { margin: 20px 0 8px; font-size: 15px; }
-.editor h4 { margin: 12px 0 4px; font-size: 14px; }
+:is(.editor, .box) h4 { margin: 12px 0 4px; font-size: 14px; }
 .fieldrow { margin: 10px 0; }
 .fieldrow > .error, .fieldrow > .warn { margin: 4px 0 0; min-height: 0; }
 .fieldrow--bad { padding-left: 8px; border-left: 3px solid var(--g-warn-text); }
@@ -12,14 +47,14 @@
 .field input[type='file'] { padding: 4px; }
 .field small, .chips small, .group small { font-weight: 400; color: var(--g-hint-text); }
 .field textarea { width: 100%; padding: 8px 12px; resize: vertical; }
-.group { margin: 12px 0; padding: 8px 12px 12px; border: 1px solid var(--g-divider); border-radius: 10px; min-width: 0; }
+.group { margin: 12px 0; padding: 8px 14px 14px; border: 1px solid var(--g-hairline); border-radius: 14px; min-width: 0; }
 .group legend, .group > summary { padding: 0 4px; font-size: 14px; font-weight: 600; color: var(--g-text); }
 .group summary { min-height: 28px; cursor: pointer; }
 .group summary:focus-visible { outline: 2px solid var(--g-focus); outline-offset: 2px; }
 .group .group { background: var(--g-surface); }
 .group > .field + .field { margin-top: 10px; }
 .group--list { padding-bottom: 12px; }
-.group__item { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--g-divider); border-radius: 8px; background: var(--g-hint-bg); }
+.group__item { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--g-page-bg); }
 .group__item p { margin: 4px 0; }
 .group__head { display: flex; align-items: center; justify-content: space-between; }
 .group__row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
@@ -52,9 +87,22 @@
 .preview__phone { width: 375px; max-width: 100%; max-height: calc(100vh - 140px); min-height: 320px; overflow-y: auto; padding: 16px 12px; border: 1px solid var(--g-border); border-radius: 18px; background: var(--g-hint-bg); }
 .preview__phone h2 { margin: 0; }
 .preview__phone .g-card { padding: 0; }
-.grid__group th { padding-top: 16px; font-size: 13px; color: var(--g-text); }
 /* Đo theo bề rộng phần nội dung, vì cột trái có lúc đủ chữ, có lúc chỉ còn icon. */
 @container (max-width: 860px) {
   .editor { grid-template-columns: minmax(0, 1fr); }
   .preview, .preview-side { position: static; }
+}
+/* Hẹp dần: bỏ mục lục trước, rồi đưa xem trước xuống dưới biểu mẫu. */
+@container (max-width: 1140px) {
+  .edit { grid-template-columns: minmax(0, 1fr) 375px; gap: 20px; }
+  .toc { display: none; }
+}
+@container (max-width: 831px) {
+  .edit { grid-template-columns: minmax(0, 1fr); }
+  .edit .preview { position: static; }
+  .edit .preview__phone { max-height: none; }
+}
+@media (max-width: 599px) {
+  .edit { padding: 0 16px; }
+  .failbar { margin-inline: 16px; }
 }

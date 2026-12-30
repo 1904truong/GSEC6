@@ -329,18 +329,18 @@ test('chụp các màn GĐ4C', async ({ browser }) => {
   await ad.getByRole('button', { name: '+ Task' }).click();
   await expect(ad.locator('.preview__phone [data-testid="work-card"]')).toBeVisible();
   await shot(ad, '02-tao-task');
-  await ad.getByRole('button', { name: '← Kho Task' }).click();
+  await ad.getByRole('link', { name: 'Về Kho Task' }).click();
   // Ba dạng Chọn là mẫu của trình soạn, rồi mỗi nhóm dạng khác một màn.
   for (const [i, code] of ['60113', '60121', '60186', '60164', '60124', '60154', '60165'].entries()) {
     await ad.getByRole('button', { name: `Soạn ${code}` }).click();
     await expect(ad.locator('.preview__phone > *').nth(1)).toBeVisible();
     await ad.getByRole('heading', { name: /^Nội dung/ }).scrollIntoViewIfNeeded();
     await shot(ad, `${String(i + 3).padStart(2, '0')}-soan-${code}`);
-    await ad.getByRole('button', { name: '← Kho Task' }).click();
+    await ad.getByRole('link', { name: 'Về Kho Task' }).click();
   }
   await ad.getByRole('button', { name: 'Soạn 60116' }).click();
   await expect(ad.locator('.preview__phone > *').nth(1)).toBeVisible();
-  await ad.getByText('Dữ liệu liên kết').scrollIntoViewIfNeeded();
+  await ad.getByRole('heading', { name: 'Dữ liệu liên kết' }).scrollIntoViewIfNeeded();
   await shot(ad, '10-cap-lien-ket');
   await ad.context().close();
 });

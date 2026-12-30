@@ -4,7 +4,9 @@ import { Button } from '@gsec/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Api } from '../../app/apiClient';
 import { errorText } from '../../app/ui';
+import { Box } from './Box';
 import { typed } from './fields/env';
+import { SECTION } from './sections';
 
 export function Corrections({ api, doc, onDoc }: { api: Api; doc: TaskDoc; onDoc: (d: TaskDoc) => void }) {
   const [busy, setBusy] = useState(false);
@@ -30,8 +32,7 @@ export function Corrections({ api, doc, onDoc }: { api: Api; doc: TaskDoc; onDoc
     }
   };
   return (
-    <fieldset className="group">
-      <legend>Lời sửa sau lần đầu sai</legend>
+    <Box id="fix" title="Lời sửa sau lần đầu sai">
       <p className="small muted">
         {slots.length} ô · {empty.length} ô trống · {drafts} lời AI nháp chưa duyệt. Còn lời chưa duyệt thì không xuất bản được ở staging và production. Khi AI đang là giả lập, lời sinh ra là chữ mẫu có dấu "…" và phải viết lại.
       </p>
@@ -48,7 +49,7 @@ export function Corrections({ api, doc, onDoc }: { api: Api; doc: TaskDoc; onDoc
           {error}
         </p>
       )}
-    </fieldset>
+    </Box>
   );
 }
 
@@ -82,8 +83,7 @@ export function TrySentence({ api, doc }: { api: Api; doc: TaskDoc }) {
   if (tests.length === 0) return null;
   let at = 0;
   return (
-    <fieldset className="group">
-      <legend>Thử câu</legend>
+    <Box id="try" title={SECTION.try}>
       <label className="field field--wide">
         <span>Câu của học sinh</span>
         <input value={text} maxLength={1200} autoComplete="off" onChange={(e) => setText(e.target.value)} />
@@ -102,6 +102,6 @@ export function TrySentence({ api, doc }: { api: Api; doc: TaskDoc }) {
           })}
         </ul>
       )}
-    </fieldset>
+    </Box>
   );
 }

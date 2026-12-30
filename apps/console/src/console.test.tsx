@@ -324,18 +324,18 @@ describe('hồ sơ và tìm tài khoản', () => {
 
 describe('Kho Task', () => {
   it('xuất bản bài nháp, gỡ xuất bản có xác nhận, xem lỗi kiểm, báo lỗi khi bị chặn', async () => {
-    window.confirm = vi.fn().mockReturnValue(true);
     const api = fakeApi({ monitor: vi.fn().mockResolvedValue({ problems: 3 }), publish: vi.fn().mockRejectedValueOnce(new ApiError(409, 'conflict', { issues: ['Thiếu câu mẫu'] })).mockResolvedValue({ ok: true }) });
     render(<App api={api} />);
-    await screen.findByText('Kho Task (2 bài, 1 đã xuất bản)');
+    await screen.findByText('2 bài · 1 đã xuất bản');
     await screen.findByRole('link', { name: 'Giám sát 3 báo lỗi chưa xử lý' });
-    fireEvent.click(screen.getByRole('button', { name: '1 lỗi' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 chỗ phải sửa' }));
     expect(screen.getByText('Thiếu câu mẫu')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Xuất bản' }));
+    pick('60115', 'Xuất bản');
     await screen.findByText('60115: Chưa xuất bản được: Thiếu câu mẫu');
-    fireEvent.click(screen.getByRole('button', { name: 'Xuất bản' }));
+    pick('60115', 'Xuất bản');
     await screen.findByText('60115: đã xuất bản.');
-    fireEvent.click(screen.getByRole('button', { name: 'Gỡ xuất bản' }));
+    pick('60113', 'Gỡ xuất bản');
+    fireEvent.click((await dialog('Gỡ xuất bản')).getByRole('button', { name: 'Gỡ xuất bản' }));
     await waitFor(() => expect(api.unpublish).toHaveBeenCalledWith('t1'));
   });
 });

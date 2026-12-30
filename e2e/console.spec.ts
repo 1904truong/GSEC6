@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E } from './accounts';
-import { CONSOLE, STUDENT, login } from './helpers';
+import { CONSOLE, STUDENT, agree, login, pickMore } from './helpers';
 
 async function axe(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -55,23 +55,25 @@ test('Admin: mở Kho Task trước, tạo học sinh, học sinh đăng nhập 
   await ctx.close();
 
   await page.getByRole('link', { name: 'Kho Task' }).click();
-  await expect(page.getByText(/Kho Task \(47 bài, 47 đã xuất bản\)/)).toBeVisible();
-  page.on('dialog', (d) => void d.accept());
-  const row = page.getByRole('row').filter({ hasText: '60113' });
-  await row.getByRole('button', { name: 'Gỡ xuất bản', exact: true }).click();
+  await expect(page.getByText('47 bài · 47 đã xuất bản')).toBeVisible();
+  await expect(page.getByText(/^Cả 47 bài còn dữ liệu giả định/)).toBeVisible();
+  await pickMore(page, '60113', 'Gỡ xuất bản');
+  await axe(page);
+  await agree(page, 'Gỡ xuất bản');
   await expect(page.getByText('60113: đã gỡ xuất bản.')).toBeVisible();
-  await row.getByRole('button', { name: 'Xuất bản', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: '60113' })).toContainText('Nháp');
+  await pickMore(page, '60113', 'Xuất bản');
   await expect(page.getByText('60113: đã xuất bản.')).toBeVisible();
   // Bản dev xuất bản được cả lời sửa AI nháp (Q3 của GĐ3); ở đây giả lập câu trả lời của staging để xem lời báo.
   await page.route('**/api/admin/tasks/*/publish', (r) => r.fulfill({ status: 409, json: { error: 'conflict', issues: ['Lời sửa còn là AI nháp, cần duyệt.'] } }));
-  const draft = page.getByRole('row').filter({ hasText: '60115' });
-  await draft.getByRole('button', { name: 'Gỡ xuất bản', exact: true }).click();
+  await pickMore(page, '60115', 'Gỡ xuất bản');
+  await agree(page, 'Gỡ xuất bản');
   await expect(page.getByText('60115: đã gỡ xuất bản.')).toBeVisible();
-  await draft.getByRole('button', { name: 'Xuất bản', exact: true }).click();
+  await pickMore(page, '60115', 'Xuất bản');
   await expect(page.getByText(/60115: Chưa xuất bản được/)).toBeVisible();
   // Trả 60115 về đã xuất bản: báo cáo Lesson 1 ở các spec sau đếm đủ mã.
   await page.unroute('**/api/admin/tasks/*/publish');
-  await draft.getByRole('button', { name: 'Xuất bản', exact: true }).click();
+  await pickMore(page, '60115', 'Xuất bản');
   await expect(page.getByText('60115: đã xuất bản.')).toBeVisible();
   for (const b of await heights(page)) expect([36, 28]).toContain(b.h);
   await axe(page);

@@ -171,3 +171,13 @@ export const noOverflow = async (card: Locator) => {
   await card.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
   expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 };
+
+/** Mở menu ⋯ của một dòng trong Console rồi chọn một việc. */
+export async function pickMore(page: Page, row: string, item: string) {
+  await page.getByRole('button', { name: `Việc khác: ${row}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+/** Đồng ý trong hộp hỏi của Console; nút đồng ý trùng tên hộp. */
+export async function agree(page: Page, name: string) {
+  await page.getByRole('dialog', { name }).getByRole('button', { name }).click();
+}

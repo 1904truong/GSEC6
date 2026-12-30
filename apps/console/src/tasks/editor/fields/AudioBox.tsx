@@ -4,6 +4,7 @@ import { Authoring } from '@gsec/content/private';
 import { Button } from '@gsec/ui';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../../app/apiClient';
+import { Confirm } from '../../../app/Dialog';
 import { errorText } from '../../../app/ui';
 import { NumberBox, SelectBox, TextBox } from './basic';
 import { RowButtons, move } from './tables';
@@ -55,6 +56,7 @@ export function AudioBox({ value, env, onChange }: { value: unknown; env: Env; o
   const player = useRef<HTMLAudioElement>(null);
   const [source, setSource] = useState<Source>(audio?.file ? 'file' : 'sim');
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useFile(env, audio?.file);
   const latest = useRef(audio);
@@ -65,7 +67,7 @@ export function AudioBox({ value, env, onChange }: { value: unknown; env: Env; o
 
   const setKind = (v: string | undefined) => {
     if (v === undefined) {
-      if (!audio || window.confirm('Bỏ audio và toàn bộ script của bài này?')) onChange(undefined);
+      if (audio) setAsking(true);
       return;
     }
     setSource(v as Source);
@@ -154,6 +156,11 @@ export function AudioBox({ value, env, onChange }: { value: unknown; env: Env; o
         <Button surface="desktop" tier="sm" onClick={() => put([...segments, { label: String(segments.length + 1), start: last?.end ?? 0, end: (last?.end ?? 0) + NEXT_LENGTH }])}>
           + Đoạn
         </Button>
+      )}
+      {asking && (
+        <Confirm title="Bỏ audio" ok="Bỏ audio" bad onOk={async () => onChange(undefined)} onClose={() => setAsking(false)}>
+          Bỏ audio và toàn bộ script của bài này?
+        </Confirm>
       )}
     </fieldset>
   );

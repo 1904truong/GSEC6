@@ -1,35 +1,41 @@
-// Trình soạn của một bài đã có (Spec 13.1b, 13.1c): lưu nháp không đổi bản học sinh đang làm; xuất bản tự lưu trước.
+// Trình soạn của một bài đã có (Spec 13.0 mục 13, 13.1b, 13.1c): lưu nháp không đổi bản học sinh đang làm; xuất bản tự lưu trước.
 import { checkTask, type Partner, type TaskDetail, type TaskDoc, type TaskRow } from '@gsec/content/private';
 import { Button } from '@gsec/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, type Api } from '../../app/apiClient';
-import { Message, type Msg } from '../../app/Message';
-import { UI, errorText } from '../../app/ui';
+import { PageHead } from '../../app/PageHead';
+import { useToast } from '../../app/Toast';
+import { errorText } from '../../app/ui';
 import { useUnsaved, type LeaveGuard } from '../../app/useUnsaved';
+import { Waiting } from '../../app/Waiting';
+import type { StateKind } from '../labels';
 import { EditorForm, IssueList } from './EditorForm';
+import { BACK, Frame } from './Frame';
 import { Manage } from './Manage';
-import { Preview } from './Preview';
+import { sectionsOf } from './sections';
 
 export interface TaskEditorProps {
   api: Api;
   id: string;
   rows: TaskRow[];
   guard: LeaveGuard;
-  /** Câu báo mang từ trang trước (vừa tạo bài). */
-  first: Msg | null;
-  onOpen: (id: string) => void;
-  onBack: () => void;
+  /** Mở bài khác, hoặc về danh sách (null); không hỏi phần chưa lưu. */
+  onTask: (id: string | null) => void;
   /** Kho Task cần tải lại: tên, trạng thái, Task ID đã đổi. */
   onChanged: () => void;
 }
 
-const stateText = (d: TaskDetail) =>
-  d.archived ? 'Đang ẩn' : d.status === 'published' ? `Học sinh đang làm v${d.liveVersion ?? d.version}${d.draft ? ` · bản nháp v${d.version} chưa xuất bản` : ''}` : `Nháp v${d.version}, học sinh chưa mở được`;
+function stateOf(d: TaskDetail): { kind: StateKind; text: string } {
+  if (d.archived) return { kind: 'off', text: 'Đang ẩn' };
+  if (d.status !== 'published') return { kind: 'wait', text: `Nháp v${d.version}, học sinh chưa mở được` };
+  return { kind: 'on', text: `Học sinh đang làm v${d.liveVersion ?? d.version}${d.draft ? ` · bản nháp v${d.version} chưa xuất bản` : ''}` };
+}
 
-export function TaskEditor({ api, id, rows, guard, first, onOpen, onBack, onChanged }: TaskEditorProps) {
+export function TaskEditor({ api, id, rows, guard, onTask, onChanged }: TaskEditorProps) {
+  const say = useToast();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [doc, setDoc] = useState<TaskDoc | null>(null);
-  const [msg, setMsg] = useState<Msg | null>(first);
+  const [fail, setFail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dirty = detail !== null && doc !== null && doc !== detail.doc;
   const canLeave = useUnsaved(dirty, guard);
@@ -43,9 +49,11 @@ export function TaskEditor({ api, id, rows, guard, first, onOpen, onBack, onChan
     },
     [api, id],
   );
-  useEffect(() => {
-    load().catch((e: unknown) => setMsg({ kind: 'err', text: errorText(e) }));
+  const open = useCallback(() => {
+    setFail(null);
+    load().catch((e: unknown) => setFail(errorText(e)));
   }, [load]);
+  useEffect(open, [open]);
 
   const codes = useMemo(() => new Set(rows.map((r) => r.code)), [rows]);
   const check = useMemo(() => (doc && detail ? checkTask(doc, { codes, target: detail.target }) : null), [doc, detail, codes]);
@@ -56,11 +64,12 @@ export function TaskEditor({ api, id, rows, guard, first, onOpen, onBack, onChan
     try {
       const text = await work();
       await load(keep);
-      setMsg({ kind: 'ok', text });
+      setFail(null);
+      say({ kind: 'ok', text });
       onChanged();
     } catch (e) {
       const stale = e instanceof ApiError && e.code === 'conflict' && !Array.isArray(e.body.issues);
-      setMsg({ kind: 'err', text: stale ? 'Bài đã được sửa ở nơi khác sau khi bạn mở. Chép lại phần vừa sửa rồi bấm Tải lại.' : errorText(e) });
+      setFail(stale ? 'Bài đã được sửa ở nơi khác sau khi bạn mở. Chép lại phần vừa sửa rồi bấm Tải lại.' : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -84,63 +93,70 @@ export function TaskEditor({ api, id, rows, guard, first, onOpen, onBack, onChan
       return `Đã xuất bản cả cặp với ${p.code}.`;
     });
 
-  if (!detail || !doc || !check) return <section>{msg ? <Message msg={msg} /> : <p className="muted">{UI.loading}</p>}</section>;
+  if (!detail || !doc || !check) {
+    const row = rows.find((r) => r.id === id);
+    return (
+      <>
+        <PageHead title={row ? `${row.code} · ${row.title}` : 'Soạn bài'} back={BACK} />
+        <Waiting load={{ data: null, error: fail, reload: open }} />
+      </>
+    );
+  }
+  const state = stateOf(detail);
   return (
-    <section>
-      <div className="head">
-        <Button surface="desktop" tier="sm" onClick={() => canLeave() && onBack()}>
-          ← Kho Task
-        </Button>
-        <h2>
-          {detail.doc.code} · {doc.title}
-        </h2>
-        <Button surface="desktop" tier="main" disabled={busy || !dirty || !check.valid} onClick={() => void act(async () => (await save(), 'Đã lưu nháp. Học sinh chưa thấy thay đổi này.'))}>
-          Lưu nháp
-        </Button>
-        <Button surface="desktop" tier="main" variant="pri" disabled={busy || !check.valid || detail.archived || (!dirty && !detail.draft && detail.status === 'published')} onClick={() => void publish()}>
-          Xuất bản
-        </Button>
-      </div>
-      <p className="muted small">
-        {stateText(detail)}
-        {dirty ? ' · có thay đổi chưa lưu' : ''}
-      </p>
-      <Message msg={msg} />
-      {msg?.kind === 'err' && (
-        <Button
-          surface="desktop"
-          tier="sm"
-          onClick={() => {
-            if (!canLeave()) return;
-            load()
-              .then(() => setMsg(null))
-              .catch((e: unknown) => setMsg({ kind: 'err', text: errorText(e) }));
-          }}
-        >
-          Tải lại
-        </Button>
-      )}
+    <Frame
+      title={`${detail.doc.code} · ${doc.title}`}
+      note={
+        <span className={`st st--${state.kind}`}>
+          {state.text}
+          {dirty ? ' · có thay đổi chưa lưu' : ''}
+        </span>
+      }
+      actions={
+        <>
+          <Button surface="desktop" tier="main" disabled={busy || !dirty || !check.valid} onClick={() => void act(async () => (await save(), 'Đã lưu nháp. Học sinh chưa thấy thay đổi này.'))}>
+            Lưu nháp
+          </Button>
+          <Button surface="desktop" tier="main" variant="pri" disabled={busy || !check.valid || detail.archived || (!dirty && !detail.draft && detail.status === 'published')} onClick={() => void publish()}>
+            Xuất bản
+          </Button>
+        </>
+      }
+      fail={fail}
+      onReload={() => canLeave() && open()}
+      sections={sectionsOf(doc, check.issues, false)}
+      api={api}
+      doc={doc}
+      ready={check.valid}
+    >
       <IssueList issues={check.issues} />
-      <div className="editor">
-        <div>
-          <EditorForm
-            api={api}
-            doc={doc}
-            onDoc={setDoc}
-            issues={check.issues}
-            detail={detail}
-            rows={rows}
-            base={detail}
-            links={{
-              onPair: (p) => void pair(p),
-              onReviewed: () => void act(async () => (await api.reviewed(id), 'Đã ghi nhận rà lại.'), true),
-              onOpen: (other) => canLeave() && onOpen(other),
-            }}
-          />
-          <Manage api={api} detail={detail} dirty={dirty} busy={busy} act={act} onBack={onBack} onChanged={onChanged} onError={(text) => setMsg({ kind: 'err', text })} />
-        </div>
-        <Preview api={api} doc={doc} ready={check.valid} />
-      </div>
-    </section>
+      <EditorForm
+        api={api}
+        doc={doc}
+        onDoc={setDoc}
+        issues={check.issues}
+        detail={detail}
+        rows={rows}
+        base={detail}
+        links={{
+          onPair: (p) => void pair(p),
+          onReviewed: () => void act(async () => (await api.reviewed(id), 'Đã ghi nhận rà lại.'), true),
+          onOpen: (other) => canLeave() && onTask(other),
+        }}
+      />
+      <Manage
+        api={api}
+        detail={detail}
+        locked={busy || dirty}
+        dirty={dirty}
+        act={act}
+        onRemoved={() => {
+          say({ kind: 'ok', text: `Đã xóa hẳn ${detail.doc.code}.` });
+          onChanged();
+          onTask(null);
+        }}
+        onError={setFail}
+      />
+    </Frame>
   );
 }

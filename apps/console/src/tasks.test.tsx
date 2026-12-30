@@ -6,13 +6,15 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, type Api } from './app/apiClient';
+import type { Msg } from './app/Message';
+import { NavProvider, type Nav } from './app/route';
+import { Toast, ToastProvider } from './app/Toast';
 import { setOverride } from './tasks/editor/Overrides';
 import { EditorForm } from './tasks/editor/EditorForm';
 import { freeTaskNo } from './tasks/editor/NewTask';
 import { packChips } from './tasks/editor/fields/Chips';
 import { move, nextLabel, renameKey } from './tasks/editor/fields/tables';
 import { Tasks } from './tasks/Tasks';
-import { NO_FILTER, filterRows } from './tasks/TaskList';
 
 afterEach(cleanup);
 
@@ -65,6 +67,8 @@ function Form({ start, api = fakeApi(), seen, issues = [], taskId = 't1' }: { st
 }
 const type = (label: string | RegExp, value: string, at = 0) => fireEvent.change(screen.getAllByLabelText(label)[at] as HTMLElement, { target: { value } });
 const click = (name: string | RegExp, at = 0) => fireEvent.click(screen.getAllByRole('button', { name })[at] as HTMLElement);
+/** Bấm nút đồng ý trong hộp hỏi; nút trùng tên hộp. */
+const agree = async (name: string) => fireEvent.click(within(await screen.findByRole('dialog', { name })).getByRole('button', { name }));
 const addChip = (label: string, value: string, at = 0) => {
   const box = screen.getAllByLabelText(`Thêm vào ${label}`)[at] as HTMLElement;
   fireEvent.change(box, { target: { value } });
@@ -88,12 +92,6 @@ describe('hàm nhỏ', () => {
     const d = setOverride(docOf('60113'), 'texts', 'common.submit', 'Gửi');
     expect(d.overrides).toEqual({ texts: { 'common.submit': 'Gửi' } });
     expect(setOverride(d, 'texts', 'common.submit', undefined)).toEqual(docOf('60113'));
-  });
-  it('lọc Kho Task: mặc định giấu bài ẩn; theo khối, Unit, chữ', () => {
-    const codes = (f: object) => filterRows(lib.tasks, { ...NO_FILTER, ...f }).map((r) => r.code);
-    expect(codes({})).toEqual(['60113', '60121']);
-    expect(codes({ archived: true, grade: '7' })).toEqual(['70211']);
-    expect(codes({ unit: '1', text: 'word' })).toEqual(['60121']);
   });
 });
 
@@ -216,7 +214,6 @@ describe('từng loại ô', () => {
   it('audio: tải tệp giữ script; bài đang tạo chưa tải được; tệp sai loại báo rõ; bỏ audio có hỏi', async () => {
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
-    window.confirm = vi.fn().mockReturnValue(true);
     const seen = vi.fn();
     const doc = docOf('60111') as Extract<TaskDoc, { form: 'choose.matrix' }>;
     const api = fakeApi({ uploadAudio: vi.fn().mockRejectedValueOnce(new ApiError(400, 'invalid')).mockResolvedValue({ file: 'a.mp3' }) });
@@ -231,7 +228,9 @@ describe('từng loại ô', () => {
     expect(last()?.segments).toEqual(doc.body.audio?.segments);
     expect(await screen.findByLabelText('Nghe tệp audio của bài')).toBeTruthy();
     type(/^Nguồn audio/, '');
-    expect(last()).toBeUndefined();
+    expect(last()?.file).toBe('a.mp3');
+    await agree('Bỏ audio');
+    await waitFor(() => expect(last()).toBeUndefined());
     unmount();
     render(<Form start={doc} seen={seen} taskId={null} />);
     type(/^Nguồn audio/, 'file');
@@ -250,19 +249,71 @@ describe('từng loại ô', () => {
 });
 
 describe('Kho Task và trang soạn', () => {
-  // Trong Console, bài đang mở nằm ở địa chỉ trang; ở đây giữ bằng state.
+  // Trong Console, bài đang mở nằm ở địa chỉ trang và câu báo nằm ở khung; ở đây giữ bằng state.
   function Page({ api }: { api: Api }) {
     const [task, setTask] = useState<string | null>(null);
+    const [msg, setMsg] = useState<Msg | null>(null);
     const guard = useRef<(() => boolean) | null>(null);
-    return <Tasks api={api} guard={guard} task={task} onTask={setTask} />;
+    const jump: Nav['jump'] = (to) => setTask(to.page === 'tasks' ? to.task : null);
+    const nav: Nav = { jump, go: (to) => (guard.current?.() ?? true) && jump(to) };
+    return (
+      <NavProvider value={nav}>
+        <ToastProvider value={setMsg}>
+          <Tasks api={api} guard={guard} task={task} onTask={setTask} />
+          <Toast msg={msg} onClose={() => undefined} />
+        </ToastProvider>
+      </NavProvider>
+    );
   }
   const show = (api: Api) => render(<Page api={api} />);
+  /** Mở trình soạn của 60113 và chờ bài tải xong. */
+  const edit = async (api: Api) => {
+    show(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
+    await screen.findByRole('button', { name: 'Lưu nháp' });
+  };
+  const back = () => fireEvent.click(screen.getByRole('link', { name: 'Về Kho Task' }));
+
+  it('danh sách: một dòng nhắc dữ liệu giả định, lọc theo việc cần làm, mở bằng tên bài', async () => {
+    const tasks = lib.tasks.map((t) => (t.id === 't2' ? { ...t, provisional: true } : t));
+    show(fakeApi({ tasks: vi.fn().mockResolvedValue({ ...lib, tasks }) }));
+    expect(await screen.findByText(/^1 bài còn dữ liệu giả định/)).toBeTruthy();
+    expect(screen.getByText('2 bài · 1 đã xuất bản')).toBeTruthy();
+    click('Cần xử lý 1');
+    expect(screen.queryByRole('button', { name: 'School things' })).toBeNull();
+    click('Đang ẩn 1');
+    expect(screen.getByRole('button', { name: 'Khối 7' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Khối và Unit'), { target: { value: '601' } });
+    expect(screen.getByText('Không có bài nào khớp bộ lọc.')).toBeTruthy();
+    click('Tất cả 2');
+    click('School things');
+    await screen.findByRole('button', { name: 'Lưu nháp' });
+    // Quay lại vẫn còn bộ lọc đã chọn.
+    back();
+    expect(((await screen.findByLabelText('Khối và Unit')) as HTMLSelectElement).value).toBe('601');
+  });
+
+  it('không tải được bài thì có nút Thử lại', async () => {
+    const api = fakeApi({ task: vi.fn().mockRejectedValueOnce(new ApiError(0, 'offline')).mockResolvedValue(detailOf(docOf('60113'))) });
+    show(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+    await screen.findByRole('button', { name: 'Lưu nháp' });
+  });
+
+  it('mục lục: bấm phần đang thu gọn thì mở ra và đánh dấu phần đang xem', async () => {
+    await edit(fakeApi());
+    const toc = within(screen.getByRole('navigation', { name: 'Mục lục' }));
+    const item = toc.getByRole('button', { name: 'Quản lý bài' });
+    expect(toc.getByRole('button', { name: /^Thông tin chung/ }).getAttribute('aria-current')).toBe('location');
+    fireEvent.click(item);
+    expect((document.getElementById('phan-manage') as HTMLDetailsElement).open).toBe(true);
+    expect(item.getAttribute('aria-current')).toBe('location');
+  });
 
   it('lưu nháp rồi xuất bản; xuất bản tự lưu phần chưa lưu; 409 thì báo tải lại', async () => {
     const api = fakeApi();
-    show(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
-    await screen.findByRole('heading', { name: /60113/ });
+    await edit(api);
     expect((screen.getByRole('button', { name: 'Lưu nháp' }) as HTMLButtonElement).disabled).toBe(true);
     type('Tên bài', 'Tên khác');
     click('Lưu nháp');
@@ -282,21 +333,18 @@ describe('Kho Task và trang soạn', () => {
 
   it('rời trang khi chưa lưu thì hỏi', async () => {
     window.confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
-    show(fakeApi());
-    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
-    await screen.findByRole('heading', { name: /60113/ });
+    await edit(fakeApi());
     type('Tên bài', 'Sửa dở');
-    click('← Kho Task');
+    back();
     expect(screen.getByDisplayValue('Sửa dở')).toBeTruthy();
-    click('← Kho Task');
+    back();
     await screen.findByRole('heading', { name: /^Kho Task/ });
   });
 
   it('cặp liên kết: xuất bản cả cặp, đã rà lại, mở mã kia', async () => {
     const partner = { role: 'source' as const, id: 't2', code: '60115', title: 'x', status: 'draft' as const, version: 2, draft: true, needsReview: false, linksBack: false };
     const api = fakeApi({ task: vi.fn().mockResolvedValue(detailOf(docOf('60116'), { needsReview: true, partners: [partner] })) });
-    show(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
+    await edit(api);
     await screen.findByText(/chưa khai liên kết ngược lại/);
     click('Đã rà lại');
     await screen.findByText('Đã ghi nhận rà lại.');
@@ -306,30 +354,31 @@ describe('Kho Task và trang soạn', () => {
   });
 
   it('quản lý bài: đổi Task ID (trùng thì báo), ẩn, xóa bị chặn nêu lý do, xóa được thì về Kho Task', async () => {
-    window.confirm = vi.fn().mockReturnValue(true);
     const api = fakeApi({
       changeCode: vi.fn().mockRejectedValueOnce(new ApiError(409, 'conflict')).mockResolvedValue({ ok: true }),
       removeTask: vi.fn().mockRejectedValueOnce(new ApiError(409, 'conflict', { issues: ['Đã có 3 lượt làm của học sinh: chỉ ẩn được.'] })).mockResolvedValue({ ok: true }),
     });
-    show(api);
-    fireEvent.click(await screen.findByRole('button', { name: 'Soạn 60113' }));
-    await screen.findByRole('heading', { name: /60113/ });
+    await edit(api);
     type('Task ID mới', '60119');
     expect(screen.getByText('Khối 6 · Unit 1 · Lesson 1 · Task 9')).toBeTruthy();
-    click('Đổi Task ID');
+    // Bấm nút là mở hộp hỏi, đồng ý trong hộp mới làm.
+    const doIt = async (name: string) => {
+      click(name);
+      await agree(name);
+    };
+    await doIt('Đổi Task ID');
     await screen.findByText(/đã có bài mang mã 60119/);
-    click('Đổi Task ID');
+    await doIt('Đổi Task ID');
     await screen.findByText('Đã đổi 60113 thành 60119.');
-    click('Ẩn bài');
+    await doIt('Ẩn bài');
     await screen.findByText('Đã ẩn bài.');
-    click('Xóa hẳn');
+    await doIt('Xóa hẳn');
     await screen.findByText(/Đã có 3 lượt làm/);
-    click('Xóa hẳn');
+    await doIt('Xóa hẳn');
     await screen.findByRole('heading', { name: /^Kho Task/ });
   });
 
   it('tạo bài: gợi ý số Task trống, trùng mã thì khóa, đổi dạng, lưu nháp rồi mở trình soạn', async () => {
-    window.confirm = vi.fn().mockReturnValue(true);
     const api = fakeApi();
     show(api);
     fireEvent.click(await screen.findByRole('button', { name: '+ Task' }));
@@ -340,8 +389,9 @@ describe('Kho Task và trang soạn', () => {
     type('Task', '4');
     type('Tên bài', 'Bài mới');
     type('Task Form', 'open.write');
+    await agree('Đổi Task Form');
+    await screen.findByRole('heading', { name: 'Nội dung · Viết theo khung' });
     expect(screen.getByDisplayValue('Bài mới')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Nội dung · Viết theo khung' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Lưu và xuất bản' }) as HTMLButtonElement).disabled).toBe(true);
     click('Lưu nháp');
     await screen.findByText('Đã tạo 60114 ở trạng thái nháp.');
@@ -353,7 +403,7 @@ describe('Kho Task và trang soạn', () => {
     const api = fakeApi();
     show(api);
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa tên Unit 1, Lesson 2 của Khối 6' }));
-    const form = within(screen.getByRole('form', { name: 'Tên Unit 1, Lesson 2' }));
+    const form = within(screen.getByRole('dialog', { name: 'Khối 6 · Unit 1 · Lesson 2' }));
     fireEvent.change(form.getByLabelText('Tên Lesson'), { target: { value: 'A closer look 1' } });
     fireEvent.click(form.getByRole('button', { name: 'Lưu tên' }));
     await screen.findByText('Đã lưu tên Unit 1, Lesson 2.');
