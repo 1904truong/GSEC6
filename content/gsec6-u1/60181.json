@@ -1,0 +1,61 @@
+{
+  "code": "60181",
+  "title": "What students do at school",
+  "form": "choose.matrix",
+  "intro": {
+    "heading": "Task 1 · Look and match",
+    "body": "Look at the pictures A–C in your book. Then tap the picture for each sentence."
+  },
+  "introVi": "Xem tranh A–C trong sách, rồi chọn tranh cho từng câu.",
+  "tag": "Read & discover",
+  "sourceRef": {
+    "page": 24,
+    "task": "1",
+    "itemCount": 3
+  },
+  "provisional": {
+    "flag": true,
+    "notes": [
+      "Đáp án theo tranh in trong sách trang 24 (xem ảnh ngày 2026-12-22): A trong lớp, B chia bữa trưa, C dọn lớp; chưa đối chiếu đáp án in.",
+      "Gợi ý 3 bậc do Claude viết (bậc 3 tiếng Việt), chờ chủ dự án duyệt."
+    ]
+  },
+  "body": {
+    "labels": [
+      "A",
+      "B",
+      "C"
+    ],
+    "items": [
+      {
+        "key": "C",
+        "h": [
+          "Which picture shows students with brooms or cloths?",
+          "Look for students cleaning the classroom together.",
+          "Tranh nào có các bạn cầm chổi, giẻ lau?"
+        ]
+      },
+      {
+        "key": "A",
+        "h": [
+          "Which picture shows students writing at their desks?",
+          "Look for a board behind the students and books on the desks.",
+          "Tranh nào các bạn đang ngồi học trong lớp?"
+        ]
+      },
+      {
+        "key": "B",
+        "h": [
+          "Which picture shows food?",
+          "Look for people in white giving food.",
+          "Tranh nào có đồ ăn và các bạn đang chia bữa trưa?"
+        ]
+      }
+    ],
+    "fullLines": [
+      "Students clean together. → C",
+      "Students are in class. → A",
+      "Students help with lunch. → B"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+// Điểm vào App học sinh.
+import '@gsec/ui/tokens.css';
+import '@gsec/ui/buttons.css';
+import '@gsec/ui/components.css';
+import '@gsec/ui/fonts.css';
+import '@gsec/task-ui/task-ui.css';
+import './app/app.css';
+import { ErrorBoundary } from '@gsec/ui';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './app/App';
+import { Crash } from './app/Crash';
+
+createRoot(document.getElementById('root') as HTMLElement).render(
+  <StrictMode>
+    <ErrorBoundary fallback={<Crash />}>
+      <App />
+    </ErrorBoundary>
+  </StrictMode>,
+);

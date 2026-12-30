@@ -1,0 +1,79 @@
+{
+  "code": "60172",
+  "title": "Look at the pictures",
+  "form": "choose.matrix",
+  "intro": {
+    "heading": "Task 2 · Look and choose",
+    "body": "Look at the pictures in your book first. Then tap the best answer for each item."
+  },
+  "introVi": "Xem tranh trong sách trước, rồi chọn đáp án đúng cho từng câu.",
+  "tag": "Language review",
+  "sourceRef": {
+    "page": 22,
+    "task": "2",
+    "itemCount": 5
+  },
+  "provisional": {
+    "flag": true,
+    "notes": [
+      "Đáp án theo tranh in trong sách trang 22 (xem ảnh ngày 2026-12-22), chưa đối chiếu đáp án in.",
+      "Gợi ý 3 bậc do Claude viết (bậc 3 tiếng Việt), chờ chủ dự án duyệt."
+    ]
+  },
+  "body": {
+    "labels": [
+      "a",
+      "b",
+      "c"
+    ],
+    "items": [
+      {
+        "key": "b",
+        "h": [
+          "Look at picture 1. What is Emma holding?",
+          "Is she using a pen, a pan, or a phone?",
+          "Xem tranh 1: Emma đang cầm gì trên tay?"
+        ]
+      },
+      {
+        "key": "a",
+        "h": [
+          "Look at picture 2. What is in front of Ben?",
+          "Are his hands on a book, on food, or on piano keys?",
+          "Xem tranh 2: hai tay Ben đang đặt lên vật gì?"
+        ]
+      },
+      {
+        "key": "c",
+        "h": [
+          "Look at picture 3. What is on the table?",
+          "Are they moving their bodies, reading English, or testing something in science class?",
+          "Xem tranh 3: trên bàn có dụng cụ gì? Các bạn đang vận động, học tiếng Anh hay làm thí nghiệm?"
+        ]
+      },
+      {
+        "key": "b",
+        "h": [
+          "Look at picture 4. Who is there, and what is on the table?",
+          "Is it dark outside? Are they at school or at home?",
+          "Xem tranh 4: ngoài cửa sổ là ban ngày hay buổi tối? Mọi người đang ở đâu?"
+        ]
+      },
+      {
+        "key": "b",
+        "h": [
+          "Look at picture 5. Name two things you can see.",
+          "Are they for cooking, for school, or for sports?",
+          "Xem tranh 5: các đồ vật dùng để nấu ăn, đi học hay chơi thể thao?"
+        ]
+      }
+    ],
+    "fullLines": [
+      "Emma is writing.",
+      "Ben is playing the piano.",
+      "The students are doing a physics experiment.",
+      "The picture shows dinner time.",
+      "You can see school things."
+    ]
+  }
+}
